@@ -1,0 +1,32 @@
+$MOD51
+
+    PWM0L       EQU 0xB1
+    PWM0H       EQU 0xB2
+    PWM1L       EQU 0xB3
+    PWM1H       EQU 0xB4
+    PWM1CON     EQU 0xAE
+
+CSEG
+    ORG 0000H
+
+MAIN:
+
+    ;MAVI
+	;P2.6 --> 0 DERCE = 3 , 180 DERECE = 14 
+	;P2.7 --> 0 DERECE = 3  , 180 DERECE = 15
+    MOV PWM0L, #014H 
+	MOV PWM0H, #15H     
+    MOV PWM1H, #00H     
+	MOV PWM1L, #0A2H
+	MOV PWM1CON, #25H
+    CALL DELAY1_66
+	
+;	MOV PWM0L, #12H 
+;	MOV PWM0H, #15H 
+;    MOV PWM1H, #00H     
+;	MOV PWM1L, #0A2H
+;    
+;	MOV PWM1CON, #25H
+;    CALL DELAY1_66
+    
+    SJMP MAIN

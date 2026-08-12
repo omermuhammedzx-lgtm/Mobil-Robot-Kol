@@ -1,0 +1,72 @@
+;===========================================================
+; ADUC842 - L298N ile Cift DC Motor Kontrolu
+; Baglanti:
+;   Motor 1 -> IN1 = P3.3 , IN2 = P3.2
+;   Motor 2 -> IN3 = P3.7 , IN4 = P3.6
+;
+; Siralama: Ileri -> Dur -> Geri -> Dur -> (tekrar)
+;===========================================================
+$MOD51
+	CSEG
+        ORG     0000H
+        LJMP    MAIN
+
+        ORG     00100H
+
+;-----------------------------------------------------------
+MAIN:
+        MOV     SP,  #60H       ; Stack pointer
+
+        ; Baslangicta tum motorlari durdur
+        CLR     P3.3            ; IN1 = 0
+        CLR     P3.2            ; IN2 = 0
+        CLR     P3.7            ; IN3 = 0
+        CLR     P3.6            ; IN4 = 0
+
+;-----------------------------------------------------------
+LOOP:
+        ;=== HER IKI MOTOR ILERI ===
+        SETB    P3.3            ; IN1 = 1
+        CLR     P3.2            ; IN2 = 0
+        SETB    P3.7            ; IN3 = 1
+        CLR     P3.6            ; IN4 = 0
+;        ACALL   GECIKME         ; ~500ms bekle
+
+;        ;=== MOTORLAR DUR ===
+;        CLR     P3.3
+;        CLR     P3.2
+;        CLR     P3.7
+;        CLR     P3.6
+;        ACALL   GECIKME
+
+;        ;=== HER IKI MOTOR GERI ===
+;        CLR     P3.3            ; IN1 = 0
+;        SETB    P3.2            ; IN2 = 1
+;        CLR     P3.7            ; IN3 = 0
+;        SETB    P3.6            ; IN4 = 1
+;        ACALL   GECIKME
+
+;        ;=== MOTORLAR DUR ===
+;        CLR     P3.3
+;        CLR     P3.2
+;        CLR     P3.7
+;        CLR     P3.6
+;        ACALL   GECIKME
+
+        SJMP    LOOP            ; Sonsuz dongu
+
+;-----------------------------------------------------------
+; GECIKME: yaklasik 500ms @ 12MHz
+; DJNZ = 2 makine cevrimi = 2us
+; R2=100 -> 200us | R1=50 -> 10ms | R0=50 -> 500ms
+;-----------------------------------------------------------
+GECIKME:
+        MOV     R0, #50
+GEC1:   MOV     R1, #50
+GEC2:   MOV     R2, #100
+GEC3:   DJNZ    R2, GEC3
+        DJNZ    R1, GEC2
+        DJNZ    R0, GEC1
+        RET
+
+        END

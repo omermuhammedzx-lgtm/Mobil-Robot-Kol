@@ -1,0 +1,408 @@
+A51 MACRO ASSEMBLER  ROBOT_KOL_ASSEMBLY                                                   06/16/2026 12:13:00 PAGE     1
+
+
+MACRO ASSEMBLER A51 V8.2.7.0
+OBJECT MODULE PLACED IN .\Objects\Robot_Kol_Assembly.obj
+ASSEMBLER INVOKED BY: C:\Keil_v5\C51\BIN\A51.EXE Robot_Kol_Assembly.a51 SET(SMALL) DEBUG PRINT(.\Listings\Robot_Kol_Asse
+                      mbly.lst) OBJECT(.\Objects\Robot_Kol_Assembly.obj) EP
+
+LOC  OBJ            LINE     SOURCE
+
+                       1     $mod51 
+                       2     
+                       3     ; =========================================================================
+                       4     ; REGISTER TANIMLAMALARI
+                       5     ; =========================================================================
+  00E8                 6     I2CCON  DATA 0E8H
+  00F8                 7     SPICON  DATA 0F8H
+  00EF                 8     MDO     BIT  0EFH
+  00ED                 9     MCO     BIT  0EDH
+                      10     
+  009E                11     T3CON    EQU 09EH
+  009D                12     T3FD     EQU 09DH
+  0080                13     PCA_ADDR EQU 80H
+                      14     
+                      15     ; =========================================================================
+                      16     ; DC KOMUT ASCII DEGERLERI (karakter literali yerine sayi kullaniyoruz)
+                      17     ; =========================================================================
+  0046                18     CMD_F   EQU 46H   ; 'F' = 70 = 0x46  -> Ileri
+  0052                19     CMD_R   EQU 52H   ; 'R' = 82 = 0x52  -> Geri
+  004C                20     CMD_L   EQU 4CH   ; 'L' = 76 = 0x4C  -> Sol
+  0047                21     CMD_G   EQU 47H   ; 'G' = 71 = 0x47  -> Sag
+  0053                22     CMD_S   EQU 53H   ; 'S' = 83 = 0x53  -> Dur
+                      23     
+                      24     ; =========================================================================
+                      25     ; PIN BAGLANTISI (L298N)
+                      26     ; Motor A: P3.3=IN1, P3.2=IN2
+                      27     ; Motor B: P3.7=IN3, P3.6=IN4
+                      28     ; ENA/ENB 5V sabit
+                      29     ;
+                      30     ; Motor A Ileri : P3.3=1, P3.2=0
+                      31     ; Motor A Geri  : P3.3=0, P3.2=1
+                      32     ; Motor B Ileri : P3.7=1, P3.6=0
+                      33     ; Motor B Geri  : P3.7=0, P3.6=1
+                      34     ; Dur           : hepsi 0
+                      35     ; =========================================================================
+                      36     
+                      37     ; RAM
+  0040                38     DC_CMD  DATA 40H   ; Son DC komutu
+                      39     
+----                  40     CSEG
+0000                  41     ORG 0000H
+0000 805E             42         SJMP BASLA
+                      43     
+0060                  44     ORG 0060H
+0060                  45     BASLA:
+0060 75817F           46         MOV SP, #7FH
+                      47     
+                      48         ; I2C donanimi baslat
+0063 75F800           49         MOV SPICON, #00H
+0066 75E8E8           50         MOV I2CCON, #0E8H
+                      51     
+                      52         ; DC motor pinlerini sifirla
+0069 C2B2             53         CLR  P3.2
+006B C2B3             54         CLR  P3.3
+006D C2B6             55         CLR  P3.6
+006F C2B7             56         CLR  P3.7
+                      57     
+A51 MACRO ASSEMBLER  ROBOT_KOL_ASSEMBLY                                                   06/16/2026 12:13:00 PAGE     2
+
+0071 754053           58         MOV DC_CMD, #CMD_S
+                      59     
+0074 1201A6           60         LCALL PCA_KURULUM
+                      61     
+0077 759D2D           62         MOV T3FD,  #02DH
+007A 759E83           63         MOV T3CON, #083H
+007D 759850           64         MOV SCON,  #50H
+                      65     
+                      66     ; =========================================================================
+                      67     ; ANA DONGU
+                      68     ; =========================================================================
+0080                  69     SONSUZ_DONGU:
+                      70     
+0080                  71     SENKRON_BEKLE:
+0080 3098FD           72         JNB RI, SENKRON_BEKLE
+0083 C298             73         CLR RI
+0085 E599             74         MOV A, SBUF
+                      75     
+                      76         ; --- 255 -> Servo paketi ---
+0087 B4FF03           77         CJNE A, #0FFH, CHK_DC_SYNC
+008A 0200E1           78         LJMP SERVO_PAKET_AL
+                      79     
+008D                  80     CHK_DC_SYNC:
+                      81         ; --- 254 -> DC komutu ---
+008D B4FEF0           82         CJNE A, #0FEH, SONSUZ_DONGU
+                      83     
+                      84         ; CMD byte'i bekle
+0090                  85     DC_CMD_BEKLE:
+0090 3098FD           86         JNB RI, DC_CMD_BEKLE
+0093 C298             87         CLR RI
+0095 E599             88         MOV A, SBUF
+0097 F540             89         MOV DC_CMD, A
+                      90     
+                      91         ; VAL byte'i oku (tüket)
+0099                  92     DC_VAL_BEKLE:
+0099 3098FD           93         JNB RI, DC_VAL_BEKLE
+009C C298             94         CLR RI
+009E E599             95         MOV A, SBUF        ; tüketildi
+                      96     
+                      97         ; Komutu uygula
+00A0 E540             98         MOV A, DC_CMD
+                      99     
+00A2 B4460A          100         CJNE A, #CMD_F, CHK_R
+                     101         ; ILERI
+00A5 D2B3            102         SETB P3.3
+00A7 C2B2            103         CLR  P3.2
+00A9 D2B7            104         SETB P3.7
+00AB C2B6            105         CLR  P3.6
+00AD 802F            106         SJMP DC_BITTI
+                     107     
+00AF                 108     CHK_R:
+00AF B4520A          109         CJNE A, #CMD_R, CHK_L
+                     110         ; GERI
+00B2 C2B3            111         CLR  P3.3
+00B4 D2B2            112         SETB P3.2
+00B6 C2B7            113         CLR  P3.7
+00B8 D2B6            114         SETB P3.6
+00BA 8022            115         SJMP DC_BITTI
+                     116     
+00BC                 117     CHK_L:
+00BC B44C0A          118         CJNE A, #CMD_L, CHK_G
+                     119         ; SOL DON: Motor A geri, Motor B ileri
+00BF C2B3            120         CLR  P3.3
+00C1 D2B2            121         SETB P3.2
+00C3 D2B7            122         SETB P3.7
+00C5 C2B6            123         CLR  P3.6
+A51 MACRO ASSEMBLER  ROBOT_KOL_ASSEMBLY                                                   06/16/2026 12:13:00 PAGE     3
+
+00C7 8015            124         SJMP DC_BITTI
+                     125     
+00C9                 126     CHK_G:
+00C9 B4470A          127         CJNE A, #CMD_G, CHK_S
+                     128         ; SAG DON: Motor A ileri, Motor B geri
+00CC D2B3            129         SETB P3.3
+00CE C2B2            130         CLR  P3.2
+00D0 C2B7            131         CLR  P3.7
+00D2 D2B6            132         SETB P3.6
+00D4 8008            133         SJMP DC_BITTI
+                     134     
+00D6                 135     CHK_S:
+                     136         ; DUR (CMD_S veya bilinmeyen)
+00D6 C2B2            137         CLR  P3.2
+00D8 C2B3            138         CLR  P3.3
+00DA C2B6            139         CLR  P3.6
+00DC C2B7            140         CLR  P3.7
+                     141     
+00DE                 142     DC_BITTI:
+00DE 020080          143         LJMP SONSUZ_DONGU
+                     144     
+                     145     ; =========================================================================
+                     146     ; SERVO PAKET ALMA VE I2C YAZMA
+                     147     ; =========================================================================
+00E1                 148     SERVO_PAKET_AL:
+00E1 7830            149         MOV R0, #30H
+00E3 7F0A            150         MOV R7, #10
+                     151     
+00E5                 152     VERI_ALMA_DONGUSU:
+00E5 3098FD          153         JNB RI, VERI_ALMA_DONGUSU
+00E8 C298            154         CLR RI
+00EA A699            155         MOV @R0, SBUF
+00EC 08              156         INC R0
+00ED DFF6            157         DJNZ R7, VERI_ALMA_DONGUSU
+                     158     
+                     159         ; 1. MOTOR -> KANAL 0 (06H)
+00EF 1201EF          160         LCALL I2C_START
+00F2 7480            161         MOV A, #PCA_ADDR
+00F4 120203          162         LCALL I2C_YAZ
+00F7 7406            163         MOV A, #06H
+00F9 120203          164         LCALL I2C_YAZ
+00FC 7400            165         MOV A, #00H
+00FE 120203          166         LCALL I2C_YAZ
+0101 7400            167         MOV A, #00H
+0103 120203          168         LCALL I2C_YAZ
+0106 E531            169         MOV A, 31H
+0108 120203          170         LCALL I2C_YAZ
+010B E530            171         MOV A, 30H
+010D 120203          172         LCALL I2C_YAZ
+0110 1201FA          173         LCALL I2C_STOP
+                     174     
+                     175         ; 2. MOTOR -> KANAL 1 (0AH)
+0113 1201EF          176         LCALL I2C_START
+0116 7480            177         MOV A, #PCA_ADDR
+0118 120203          178         LCALL I2C_YAZ
+011B 740A            179         MOV A, #0AH
+011D 120203          180         LCALL I2C_YAZ
+0120 7400            181         MOV A, #00H
+0122 120203          182         LCALL I2C_YAZ
+0125 7400            183         MOV A, #00H
+0127 120203          184         LCALL I2C_YAZ
+012A E533            185         MOV A, 33H
+012C 120203          186         LCALL I2C_YAZ
+012F E532            187         MOV A, 32H
+0131 120203          188         LCALL I2C_YAZ
+0134 1201FA          189         LCALL I2C_STOP
+A51 MACRO ASSEMBLER  ROBOT_KOL_ASSEMBLY                                                   06/16/2026 12:13:00 PAGE     4
+
+                     190     
+                     191         ; 3. MOTOR -> KANAL 2 (0EH)
+0137 1201EF          192         LCALL I2C_START
+013A 7480            193         MOV A, #PCA_ADDR
+013C 120203          194         LCALL I2C_YAZ
+013F 740E            195         MOV A, #0EH
+0141 120203          196         LCALL I2C_YAZ
+0144 7400            197         MOV A, #00H
+0146 120203          198         LCALL I2C_YAZ
+0149 7400            199         MOV A, #00H
+014B 120203          200         LCALL I2C_YAZ
+014E E535            201         MOV A, 35H
+0150 120203          202         LCALL I2C_YAZ
+0153 E534            203         MOV A, 34H
+0155 120203          204         LCALL I2C_YAZ
+0158 1201FA          205         LCALL I2C_STOP
+                     206     
+                     207         ; 4. MOTOR -> KANAL 3 (12H)
+015B 1201EF          208         LCALL I2C_START
+015E 7480            209         MOV A, #PCA_ADDR
+0160 120203          210         LCALL I2C_YAZ
+0163 7412            211         MOV A, #12H
+0165 120203          212         LCALL I2C_YAZ
+0168 7400            213         MOV A, #00H
+016A 120203          214         LCALL I2C_YAZ
+016D 7400            215         MOV A, #00H
+016F 120203          216         LCALL I2C_YAZ
+0172 E537            217         MOV A, 37H
+0174 120203          218         LCALL I2C_YAZ
+0177 E536            219         MOV A, 36H
+0179 120203          220         LCALL I2C_YAZ
+017C 1201FA          221         LCALL I2C_STOP
+                     222     
+                     223         ; 5. MOTOR -> KANAL 4 (16H)
+017F 1201EF          224         LCALL I2C_START
+0182 7480            225         MOV A, #PCA_ADDR
+0184 120203          226         LCALL I2C_YAZ
+0187 7416            227         MOV A, #16H
+0189 120203          228         LCALL I2C_YAZ
+018C 7400            229         MOV A, #00H
+018E 120203          230         LCALL I2C_YAZ
+0191 7400            231         MOV A, #00H
+0193 120203          232         LCALL I2C_YAZ
+0196 E539            233         MOV A, 39H
+0198 120203          234         LCALL I2C_YAZ
+019B E538            235         MOV A, 38H
+019D 120203          236         LCALL I2C_YAZ
+01A0 1201FA          237         LCALL I2C_STOP
+                     238     
+01A3 020080          239         LJMP SONSUZ_DONGU
+                     240     
+                     241     ; =========================================================================
+                     242     ; PCA9685 KURULUM
+                     243     ; =========================================================================
+01A6                 244     PCA_KURULUM:
+01A6 1201EF          245         LCALL I2C_START
+01A9 7480            246         MOV A, #PCA_ADDR
+01AB 120203          247         LCALL I2C_YAZ
+01AE 7400            248         MOV A, #00H
+01B0 120203          249         LCALL I2C_YAZ
+01B3 7410            250         MOV A, #10H
+01B5 120203          251         LCALL I2C_YAZ
+01B8 1201FA          252         LCALL I2C_STOP
+01BB 12021B          253         LCALL KISA_GECIKME
+                     254     
+01BE 1201EF          255         LCALL I2C_START
+A51 MACRO ASSEMBLER  ROBOT_KOL_ASSEMBLY                                                   06/16/2026 12:13:00 PAGE     5
+
+01C1 7480            256         MOV A, #PCA_ADDR
+01C3 120203          257         LCALL I2C_YAZ
+01C6 74FE            258         MOV A, #0FEH
+01C8 120203          259         LCALL I2C_YAZ
+01CB 7479            260         MOV A, #79H
+01CD 120203          261         LCALL I2C_YAZ
+01D0 1201FA          262         LCALL I2C_STOP
+01D3 12021B          263         LCALL KISA_GECIKME
+                     264     
+01D6 1201EF          265         LCALL I2C_START
+01D9 7480            266         MOV A, #PCA_ADDR
+01DB 120203          267         LCALL I2C_YAZ
+01DE 7400            268         MOV A, #00H
+01E0 120203          269         LCALL I2C_YAZ
+01E3 74A1            270         MOV A, #0A1H
+01E5 120203          271         LCALL I2C_YAZ
+01E8 1201FA          272         LCALL I2C_STOP
+01EB 12021B          273         LCALL KISA_GECIKME
+01EE 22              274         RET
+                     275     
+                     276     ; =========================================================================
+                     277     ; I2C ALT PROGRAMLARI
+                     278     ; =========================================================================
+01EF                 279     I2C_START:
+01EF D2EF            280         SETB MDO
+01F1 D2ED            281         SETB MCO
+01F3 00              282         NOP
+01F4 C2EF            283         CLR MDO
+01F6 00              284         NOP
+01F7 C2ED            285         CLR MCO
+01F9 22              286         RET
+                     287     
+01FA                 288     I2C_STOP:
+01FA C2EF            289         CLR MDO
+01FC 00              290         NOP
+01FD D2ED            291         SETB MCO
+01FF 00              292         NOP
+0200 D2EF            293         SETB MDO
+0202 22              294         RET
+                     295     
+0203                 296     I2C_YAZ:
+0203 7F08            297         MOV R7, #8
+0205                 298     I2C_DONGU:
+0205 33              299         RLC A
+0206 92EF            300         MOV MDO, C
+0208 00              301         NOP
+0209 D2ED            302         SETB MCO
+020B 00              303         NOP
+020C 00              304         NOP
+020D C2ED            305         CLR MCO
+020F DFF4            306         DJNZ R7, I2C_DONGU
+0211 D2EF            307         SETB MDO
+0213 00              308         NOP
+0214 D2ED            309         SETB MCO
+0216 00              310         NOP
+0217 00              311         NOP
+0218 C2ED            312         CLR MCO
+021A 22              313         RET
+                     314     
+                     315     ; =========================================================================
+                     316     ; GECIKME ALT PROGRAMLARI
+                     317     ; =========================================================================
+021B                 318     KISA_GECIKME:
+021B 7EFF            319         MOV R6, #255
+021D DEFE            320     G1: DJNZ R6, G1
+021F 22              321         RET
+A51 MACRO ASSEMBLER  ROBOT_KOL_ASSEMBLY                                                   06/16/2026 12:13:00 PAGE     6
+
+                     322     
+0220                 323     UZUN_GECIKME:
+0220 7D0A            324         MOV R5, #10
+0222 7EFF            325     U1: MOV R6, #255
+0224 7FFF            326     U2: MOV R7, #255
+0226 DFFE            327     U3: DJNZ R7, U3
+0228 DEFA            328         DJNZ R6, U2
+022A DDF6            329         DJNZ R5, U1
+022C 22              330         RET
+                     331     
+                     332     END
+A51 MACRO ASSEMBLER  ROBOT_KOL_ASSEMBLY                                                   06/16/2026 12:13:00 PAGE     7
+
+SYMBOL TABLE LISTING
+------ ----- -------
+
+
+N A M E             T Y P E  V A L U E   ATTRIBUTES
+
+BASLA. . . . . . .  C ADDR   0060H   A   
+CHK_DC_SYNC. . . .  C ADDR   008DH   A   
+CHK_G. . . . . . .  C ADDR   00C9H   A   
+CHK_L. . . . . . .  C ADDR   00BCH   A   
+CHK_R. . . . . . .  C ADDR   00AFH   A   
+CHK_S. . . . . . .  C ADDR   00D6H   A   
+CMD_F. . . . . . .  N NUMB   0046H   A   
+CMD_G. . . . . . .  N NUMB   0047H   A   
+CMD_L. . . . . . .  N NUMB   004CH   A   
+CMD_R. . . . . . .  N NUMB   0052H   A   
+CMD_S. . . . . . .  N NUMB   0053H   A   
+DC_BITTI . . . . .  C ADDR   00DEH   A   
+DC_CMD . . . . . .  D ADDR   0040H   A   
+DC_CMD_BEKLE . . .  C ADDR   0090H   A   
+DC_VAL_BEKLE . . .  C ADDR   0099H   A   
+G1 . . . . . . . .  C ADDR   021DH   A   
+I2CCON . . . . . .  D ADDR   00E8H   A   
+I2C_DONGU. . . . .  C ADDR   0205H   A   
+I2C_START. . . . .  C ADDR   01EFH   A   
+I2C_STOP . . . . .  C ADDR   01FAH   A   
+I2C_YAZ. . . . . .  C ADDR   0203H   A   
+KISA_GECIKME . . .  C ADDR   021BH   A   
+MCO. . . . . . . .  B ADDR   00E8H.5 A   
+MDO. . . . . . . .  B ADDR   00E8H.7 A   
+P3 . . . . . . . .  D ADDR   00B0H   A   
+PCA_ADDR . . . . .  N NUMB   0080H   A   
+PCA_KURULUM. . . .  C ADDR   01A6H   A   
+RI . . . . . . . .  B ADDR   0098H.0 A   
+SBUF . . . . . . .  D ADDR   0099H   A   
+SCON . . . . . . .  D ADDR   0098H   A   
+SENKRON_BEKLE. . .  C ADDR   0080H   A   
+SERVO_PAKET_AL . .  C ADDR   00E1H   A   
+SONSUZ_DONGU . . .  C ADDR   0080H   A   
+SP . . . . . . . .  D ADDR   0081H   A   
+SPICON . . . . . .  D ADDR   00F8H   A   
+T3CON. . . . . . .  N NUMB   009EH   A   
+T3FD . . . . . . .  N NUMB   009DH   A   
+U1 . . . . . . . .  C ADDR   0222H   A   
+U2 . . . . . . . .  C ADDR   0224H   A   
+U3 . . . . . . . .  C ADDR   0226H   A   
+UZUN_GECIKME . . .  C ADDR   0220H   A   
+VERI_ALMA_DONGUSU.  C ADDR   00E5H   A   
+
+
+REGISTER BANK(S) USED: 0 
+
+
+ASSEMBLY COMPLETE.  0 WARNING(S), 0 ERROR(S)
